@@ -1,0 +1,11 @@
+# Worker write policy. Copy this file to approved-repo-roots.local.txt.
+# Add one canonical Git repository root per line.
+# Project-local linked worktrees under <root>/.worktrees/ are also allowed.
+#
+# This list is advisory: it is enforced by the chief through each brief's owned
+# paths and worktree isolation, not by a wrapper process. Widening it widens
+# durable dispatch authority, so treat it as a human decision.
+#
+# Keep this local file out of source control.
+
+# /absolute/path/to/your/repository
