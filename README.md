@@ -39,7 +39,9 @@ flowchart LR
 | Approval | Write dispatch waits for explicit human approval; ship and deploy always do |
 | Write isolation | Every write worker gets its own worktree and disjoint owned paths |
 | Acceptance | Worker output is untrusted until its diff is inspected and its verification reruns |
-| Cost | Cuts mechanical labor only — never review independence or an approval gate |
+| Context lifecycle | The chief holds decisions, not history — decisions persist in a ledger; phase context may expire; compaction is telemetry, not a rollover command |
+| Review scope | Intensity follows semantic risk and impact cone, never LOC; re-reviews are targeted challenges, not full-diff reruns |
+| Cost | Cuts mechanical labor and ritual re-review only — never review independence or an approval gate |
 
 ## Quick start
 
@@ -92,14 +94,18 @@ git -C /absolute/path/to/your/repository worktree add \
 | T0 | Mechanic (deterministic, easily-checked edits) | `haiku` |
 | T1 | Worker (bounded implementation and tests) | `sonnet` |
 | T1/T2 | Frontend (page, component, UI build) | External CLI agent (optional, bring-your-own) |
-| T2 | Senior (cross-file, concurrency, performance) | `opus` |
+| T2 | Senior (cross-file, concurrency, performance) | `opus`, effort `medium` to start |
 | Review | Reviewer (read-only code and diff review) | A different model family |
 | T3 | Chief (architecture, risk, integration) | Frontier chief model |
 
-Two rules make the table work. **Never dispatch a child of the chief model** — a
-fork inherits the chief's context, so it is an isolation tool, never a cost
-route. And when the T0/T1 boundary is unclear, pick the stronger model: one
-rework round costs more than getting it right once.
+Three rules make the table work. **Never dispatch a child of the chief model** —
+a fork inherits the chief's context, so it is an isolation tool, never a cost
+route. When the tier boundary is unclear, pick the stronger model: one rework
+round costs more than getting it right once. And **re-derive the routing
+economics at every model generation** — as of 2026-07, current-gen Opus ships at
+its predecessor's price with unusually strong `low`/`medium` effort, so senior
+work starts at `medium` and review fast-passes run cheap; carried-over effort
+defaults are usually wrong.
 
 ## Why there is no dispatch adapter
 
