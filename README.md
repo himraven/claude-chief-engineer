@@ -41,6 +41,8 @@ flowchart LR
 | Acceptance | Worker output is untrusted until its diff is inspected and its verification reruns |
 | Context lifecycle | The chief holds decisions, not history — decisions persist in a ledger; phase context may expire; compaction is telemetry, not a rollover command |
 | Review scope | Intensity follows semantic risk and impact cone, never LOC; re-reviews are targeted challenges, not full-diff reruns |
+| Escalation | Fix the sandbox boundary that blocked the worker before pulling work back to the chief — the default recovery is the most expensive one |
+| Doctrine growth | Scar-driven only: a new rule needs an incident, a caught defect, or measured waste — never "it seems prudent" |
 | Cost | Cuts mechanical labor and ritual re-review only — never review independence or an approval gate |
 
 ## Quick start
@@ -90,8 +92,8 @@ git -C /absolute/path/to/your/repository worktree add \
 
 | Tier | Role | Default executor |
 |---|---|---|
-| T0 | Scout (read-only search and inventory) | Explore agent |
-| T0 | Mechanic (deterministic, easily-checked edits) | `haiku` |
+| T0 | Scout (read-only search and inventory) | Explore agent, or a cheap pinned CLI worker |
+| T0 | Mechanic (deterministic, easily-checked edits) | Cheapest *capable* tier — verify against your ledger, not the price list |
 | T1 | Worker (bounded implementation and tests) | `sonnet` |
 | T1/T2 | Frontend (page, component, UI build) | External CLI agent (optional, bring-your-own) |
 | T2 | Senior (cross-file, concurrency, performance) | `opus`, effort `medium` to start |
@@ -106,6 +108,28 @@ economics at every model generation** — as of 2026-07, current-gen Opus ships 
 its predecessor's price with unusually strong `low`/`medium` effort, so senior
 work starts at `medium` and review fast-passes run cheap; carried-over effort
 defaults are usually wrong.
+
+### What an audit of the ledger actually showed
+
+After running this for a while, 85 ledgers covering 1248 real dispatches were
+classified. Three findings changed the doctrine — the numbers are one setup's,
+the method is what transfers:
+
+- **52% of real dispatches were reviewer lanes.** This is first a review
+  orchestrator, only second a work-splitter. Optimize rounds and cones; that is
+  where the volume is.
+- **Every recorded save came from a gate, none from routing.** Review
+  independence, red-line closure, fail-closed checks, verify-before-accept —
+  those caught real defects. No entry credits a model-selection choice. Routing
+  is an efficiency knob; gates are the product.
+- **The cheapest tier was dispatched zero times**, and the one ledger that
+  considered it rejected it in writing ("judgment call — a rework round costs
+  more"). A price-list tier that never survives contact is not a saving.
+
+The practical follow-on: escalations were driven by **sandbox boundaries**, not
+model capability, and the default recovery — the chief doing it itself — is the
+most expensive one available. See §6 in the skill for how to open narrow,
+recorded holes instead.
 
 ## Why there is no dispatch adapter
 

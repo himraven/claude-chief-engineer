@@ -114,8 +114,8 @@ red-line boundary appears.
 
 | Tier | Role | Executor / effort | Use | Must not do |
 |---|---|---|---|---|
-| T0 | `scout` | Explore agent (read-only) | Search, inventory, logs, docs, triage | Edit, architecture, delegation |
-| T0 | `mechanic` | `haiku` / low | Deterministic formatting, renames, boilerplate | Semantic or contract decisions |
+| T0 | `scout` | Explore agent, or a cheap pinned CLI worker (read-only) | Search, inventory, logs, docs, triage | Edit, architecture, delegation |
+| T0 | `mechanic` | Cheapest *capable* tier — see the note below | Deterministic formatting, renames, boilerplate | Semantic or contract decisions |
 | T1 | `worker` | `sonnet` | Bounded implementation, tests, fixes | Architecture or red-line action |
 | T1/T2 | `frontend` | External frontend CLI agent (optional) | Page, component, and UI build | Backend, contracts, public copy claims |
 | T2 | `senior` | `opus`, **effort `medium` to start** | Cross-file implementation, refactors, concurrency, performance | Architecture, red-line action, re-delegation |
@@ -131,8 +131,26 @@ alias tracks the version, the doctrine does not track the capability):**
   are usually wrong). Start `senior` at `medium` and raise only on evidence.
 - "When unsure, pick the stronger model" got cheaper: on a hard-ish task, Opus 5
   at `medium` often costs less in total than a cheaper model plus one rework
-  round. Sonnet remains the worker sweet spot; Haiku ($1/$5) the mechanic.
+  round. Sonnet remains the worker sweet spot.
 - The frontier chief tier costs ~2× Opus — spend it on judgment only.
+- **The cheapest tier is often a tier nobody dispatches.** An audit of 85 ledgers
+  and 1248 real dispatches found the cheapest model class used **zero** times;
+  the one ledger that considered it rejected it in writing — "judgment call, a
+  rework round costs more". Mechanic work all went to a mid-cheap tier instead.
+  Check your own ledger before defending a tier on price alone.
+
+**What the same audit says about this system's shape** (numbers are one setup's;
+the method transfers):
+
+- **52% of real dispatches were reviewer lanes.** This is first a *review
+  orchestrator* and only second a work-splitter. Optimize rounds and cones.
+- **Every recorded doctrine save came from review independence, red-line bot
+  closure, fail-closed gates, or verify-before-accept — none from model
+  selection.** Routing choices are an efficiency knob; gates are the product.
+- **One objective, one chief.** Judgment-heavy or novel arcs go to one chief;
+  deterministic maintenance arcs to the other. The other side supplies workers
+  and reviewers only. Two chiefs on one arc is the only real waste mode of a
+  twin-chief setup.
 
 **Never dispatch a child of the chief model.** Forking the chief inherits its
 context: use it only for context isolation or latency, never as a cost route. If
@@ -167,6 +185,41 @@ ownership and write isolation.
 - **Never poll.** Background agents and tasks notify on completion. Do not tail
   output or sleep-wait; end the turn and let the notification resume you.
 
+### Sandbox boundaries — open holes, do not widen tiers
+
+Audit finding worth designing for: across 45 recorded escalations, the dominant
+cause was **not** model capability — it was a sandbox or tooling boundary (no
+network for a package install, git metadata living outside the worker's writable
+root, SSH denied, no writable temp dir for pytest). The default recovery was the
+chief doing the work itself, which is the most expensive context doing the
+cheapest work *and* losing a review pass. Prefer fixing the boundary.
+
+Fix it as a **narrow, opt-in, recorded hole** — never by loosening a role's
+sandbox tier. Four classes, four different answers:
+
+1. **Writable temp for read-only roles** (the largest class). Give the run a
+   scratch working directory *outside* the repository instead of a writable
+   repository. Temp files work; the repository stays unwritable at the kernel.
+   Gate it: if the repository fingerprint changed during such a run, fail the
+   run — it had no write capability, so a change means an external writer or a
+   broken isolation.
+2. **Package-registry network for write roles.** Opt in per dispatch with a
+   mandatory reason recorded in the run manifest. Know the blast radius: if your
+   runtime has no domain scoping, this opens *all* outbound traffic. Prefer a
+   pre-warmed cache when the dependencies are already pinned.
+3. **Git metadata writes outside the working tree.** Do not open. Workers edit
+   files; the dispatcher performs git operations. This one is load-bearing.
+4. **SSH / remote APIs from read roles.** Keep fail-closed. A scout returning
+   "unknown" beats a scout inventing a cause. The chief pre-stages instead:
+   fetch and pin refs locally, warm caches, then dispatch offline work.
+
+Two rules make this safe rather than a slow slide toward permissiveness: pass the
+permission setting **explicitly on every dispatch** (so a future global default
+cannot silently grant it), and record which hole was opened, and why, in the run
+manifest. Also verify what your sandbox actually enforces — in one runtime,
+reads are unrestricted machine-wide in *every* mode, so "the sandbox will hide
+that secret" is false, and briefs must not name secret paths.
+
 ## 7. Chief context hygiene
 
 - The chief has two short phases per objective slice: a decision phase and an
@@ -196,6 +249,18 @@ ownership and write isolation.
 - **First round = focused cross-model lenses on the cone**, in parallel — not
   the whole diff every round. **A re-review is a targeted challenge against a
   named risk or contract, not the entire diff again.**
+- **Fix the class, not the instance.** For each finding, name its generating
+  mechanism and grep for sibling instances **within the impact cone**, recording
+  the pattern searched; outside the cone, "not assessed" is a fine answer. A
+  reviewer surfaces one instance of a class — siblings left behind come back as
+  next round's "new" findings.
+- **Re-verify a fix only when it touched executable semantics.** Logic,
+  contracts, or config values → run the targeted re-verification. Pure wording,
+  comments, or documentation text → skip it and let the final external review
+  close out. Measured: five pure-wording fixes cost ~30K tokens of targeted
+  re-verification for 5/5 resolved and zero new findings, while the external bot
+  came back clean on the same commit. The criterion is the nature of the change,
+  never LOC and never "to be safe".
 - **A cheap first pass is now real** (as of 2026-07): current-Opus reviewers
   stay accurate at `low`/`medium` effort — run the fast pass cheap, escalate to
   a thorough pass only where the fast pass or the risk tier demands it.
@@ -245,13 +310,35 @@ For a large fan-out, record the token budget the Workflow reported alongside it.
 - **Cost cutting removes mechanical labor and ritual re-review only** — never
   review independence and never a human approval gate. Fewer interruptions is a
   side effect of good design, not the goal.
-- **Escalate on failure; never fail silently.** If an executor dies or its output
-  is unacceptable, climb the ladder (mechanic → worker → senior → chief) and
-  record the failed tier with evidence in the ledger. Do not retry a quality
-  failure with a different model to paper over a bad brief.
+- **Escalate on failure; never fail silently — but check the boundary first.**
+  The dominant cause of escalation in practice is a sandbox or tooling boundary,
+  not model capability (see §6). Fix the boundary so the worker can finish before
+  climbing the ladder (mechanic → worker → senior → chief); pulling work back to
+  the chief by default is the most expensive recovery there is. When it really is
+  capability, climb, and record the failed tier with evidence in the ledger.
+  **Never swap sideways to a different model to paper over a bad brief** — 1248
+  recorded dispatches contain zero precedents for it.
 - **A worker that reports hitting a boundary stops there.** The chief re-decides;
   the worker does not continue on its own judgment.
 - **A known bug cannot be marked done.**
+
+## Doctrine freeze — scar-driven only
+
+A skill nobody can hold in mind is documentation, not enforced doctrine. Every
+rule here looked reasonable when it was added; the sum is what gets skipped. So:
+
+- **A new rule requires a real scar** — an incident, a P0/P1 a reviewer caught,
+  or measured waste. "It seems prudent" is not a scar.
+- **Deleting, moving, or compressing is as dangerous as adding.** Grep the
+  consumers first: code can key off prose (a checker that matched a literal word
+  in a heading broke silently when the heading was renamed). Governance tier does
+  not follow content that moves — a runbook moved out of a gated file lands
+  ungated unless you re-gate it. And compressing old narrative promotes stale
+  claims to current ones.
+- **Audit on a cadence, not continuously.** Re-derive the routing economics at
+  each model generation, and re-read the ledger roughly quarterly. Do not build
+  standing telemetry for it: the cost of measuring continuously exceeds what the
+  measurement saves.
 
 ## Relationship to other skills
 
